@@ -1,0 +1,17 @@
+{
+	"jsonrpc": "2.0",
+	"id": 14,
+	"result":
+	{
+		"content": [
+			{
+				"type": "text",
+				"text": "{\"returnValue\":\"{\\\"level\\\": \\\"/Game/CangLan/Chapter01/Maps/L_CangLanWorld\\\", \\\"pie_before\\\": false, \\\"dirty_before\\\": [], \\\"examined\\\": 4059, \\\"removed\\\": {\\\"rock\\\": 107, \\\"tussock\\\": 620}, \\\"error\\\": \\\"AttributeError(\\\\\\\"'NoneType' object has no attribute 'get_bounds'\\\\\\\")\\\"}\"}"
+			}
+		],
+		"structuredContent":
+		{
+			"returnValue": "{\"level\": \"/Game/CangLan/Chapter01/Maps/L_CangLanWorld\", \"pie_before\": false, \"dirty_before\": [], \"examined\": 4059, \"removed\": {\"rock\": 107, \"tussock\": 620}, \"error\": \"AttributeError(\\\"'NoneType' object has no attribute 'get_bounds'\\\")\"}"
+		}
+	}
+}

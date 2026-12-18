@@ -1,0 +1,17 @@
+{
+	"jsonrpc": "2.0",
+	"id": 16,
+	"result":
+	{
+		"content": [
+			{
+				"type": "text",
+				"text": "{\"returnValue\":\"{\\\"heights\\\": {\\\"rock\\\": 148.5, \\\"crag\\\": 100.1, \\\"grass\\\": 86.0, \\\"juniper\\\": 1443.0, \\\"spruce\\\": 1443.2, \\\"fir\\\": 605.0}, \\\"placed_ok\\\": 35, \\\"skipped\\\": [], \\\"z_span\\\": [49199.8, 199974.7], \\\"samples\\\": {\\\"spawn\\\": {\\\"z\\\": 199974.7, \\\"cls\\\": \\\"LandscapeStreamingProxy\\\", \\\"label\\\": \\\"LandscapeStreamingProxy_0_2_0\\\"}, \\\"rim\\\": {\\\"z\\\": 199421.6, \\\"cls\\\": \\\"LandscapeStreamingProxy\\\", \\\"label\\\": \\\"LandscapeStreamingProxy_0_2_0\\\"}, \\\"mid\\\": {\\\"z\\\": 131237.9, \\\"cls\\\": \\\"LandscapeStreamingProxy\\\", \\\"label\\\": \\\"LandscapeStreamingProxy_0_2_0\\\"}, \\\"low\\\": {\\\"z\\\": 19400.9, \\\"cls\\\": \\\"LandscapeStreamingProxy\\\", \\\"label\\\": \\\"LandscapeStreamingProxy_0_1_0\\\"}}, \\\"level_saved\\\": true, \\\"dirty_saved\\\": true, \\\"dirty_after\\\": 0, \\\"pie\\\": {\\\"mesh\\\": \\\"SKM_Manny_Simple\\\", \\\"step_x\\\": 250.0, \\\"under\\\": {\\\"z\\\": 199974.7, \\\"cls\\\": \\\"LandscapeStreamingProxy\\\", \\\"label\\\": \\\"LandscapeStreamingProxy_0_2_0\\\"}, \\\"at\\\": [-72550.0, 0.0, 200066.9]}, \\\"shots\\\": [{\\\"dest\\\": \\\"D:\\\\\\\\World\\\\\\\\Project\\\\\\\\World\\\\\\\\\\\\u6587\\\\u6863\\\\\\\\\\\\u7b2c\\\\u4e00\\\\u9636\\\\u6bb5\\\\\\\\T02_CliffDress_20261217_01_rim.png\\\", \\\"bytes\\\": 1875696}, {\\\"dest\\\": \\\"D:\\\\\\\\World\\\\\\\\Project\\\\\\\\World\\\\\\\\\\\\u6587\\\\u6863\\\\\\\\\\\\u7b2c\\\\u4e00\\\\u9636\\\\u6bb5\\\\\\\\T02_CliffDress_20261217_02_slope.png\\\", \\\"bytes\\\": 1847336}], \\\"pie_after\\\": false}\"}"
+			}
+		],
+		"structuredContent":
+		{
+			"returnValue": "{\"heights\": {\"rock\": 148.5, \"crag\": 100.1, \"grass\": 86.0, \"juniper\": 1443.0, \"spruce\": 1443.2, \"fir\": 605.0}, \"placed_ok\": 35, \"skipped\": [], \"z_span\": [49199.8, 199974.7], \"samples\": {\"spawn\": {\"z\": 199974.7, \"cls\": \"LandscapeStreamingProxy\", \"label\": \"LandscapeStreamingProxy_0_2_0\"}, \"rim\": {\"z\": 199421.6, \"cls\": \"LandscapeStreamingProxy\", \"label\": \"LandscapeStreamingProxy_0_2_0\"}, \"mid\": {\"z\": 131237.9, \"cls\": \"LandscapeStreamingProxy\", \"label\": \"LandscapeStreamingProxy_0_2_0\"}, \"low\": {\"z\": 19400.9, \"cls\": \"LandscapeStreamingProxy\", \"label\": \"LandscapeStreamingProxy_0_1_0\"}}, \"level_saved\": true, \"dirty_saved\": true, \"dirty_after\": 0, \"pie\": {\"mesh\": \"SKM_Manny_Simple\", \"step_x\": 250.0, \"under\": {\"z\": 199974.7, \"cls\": \"LandscapeStreamingProxy\", \"label\": \"LandscapeStreamingProxy_0_2_0\"}, \"at\": [-72550.0, 0.0, 200066.9]}, \"shots\": [{\"dest\": \"D:\\\\World\\\\Project\\\\World\\\\\\u6587\\u6863\\\\\\u7b2c\\u4e00\\u9636\\u6bb5\\\\T02_CliffDress_20261217_01_rim.png\", \"bytes\": 1875696}, {\"dest\": \"D:\\\\World\\\\Project\\\\World\\\\\\u6587\\u6863\\\\\\u7b2c\\u4e00\\u9636\\u6bb5\\\\T02_CliffDress_20261217_02_slope.png\", \"bytes\": 1847336}], \"pie_after\": false}"
+		}
+	}
+}

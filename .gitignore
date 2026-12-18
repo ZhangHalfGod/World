@@ -23,3 +23,14 @@ Generated/Videos/[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA
 # Generated/Videos/一镜三段/00-完整30秒.mp4
 # Generated/Videos/一镜三段/00-完整-台阶.mp4
 # Generated/Videos/一镜三段/03-登龙台.mp4
+
+# CangLan — machine-local UE5 output and autosaves
+/CangLan/Binaries/
+/CangLan/DerivedDataCache/
+/CangLan/Intermediate/
+/CangLan/Saved/
+/CangLan/.vs/
+/CangLan/*.sln
+/CangLan/Plugins/**/Intermediate/
+/CangLan/Plugins/**/Binaries/
+~$*.xlsx

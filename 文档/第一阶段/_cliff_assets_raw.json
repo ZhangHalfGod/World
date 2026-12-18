@@ -1,0 +1,14 @@
+{
+	"jsonrpc": "2.0",
+	"id": 2,
+	"result":
+	{
+		"content": [
+			{
+				"type": "text",
+				"text": "RuntimeError: line 2: ToolsetToolInvocationError: Not available while PIE is active.\nTraceback (script frames only):\n  File \"<script>\", line 2, in <module>"
+			}
+		],
+		"isError": true
+	}
+}
