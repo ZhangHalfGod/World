@@ -1,0 +1,25 @@
+# 操作系统杂项
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 一次性生成脚本、探测短片和任务记录
+Generated/_*.mjs
+Generated/_*.json
+Generated/_*.ps1
+Generated/Metadata/
+Generated/Tools/
+Generated/Videos/_*/
+Generated/Videos/_*.txt
+Generated/Videos/_*.png
+Generated/Videos/_*.mp4
+
+# 与命名副本重复的原始任务目录
+Generated/Images/[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-*/
+Generated/Videos/[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]-*/
+
+# 没有用进当前成片的中间图和旧视频
+
+# Generated/Videos/一镜三段/00-完整30秒.mp4
+# Generated/Videos/一镜三段/00-完整-台阶.mp4
+# Generated/Videos/一镜三段/03-登龙台.mp4
