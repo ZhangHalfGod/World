@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "OffsetGrid",
+  "frame": {"origin_cm": [5000, -3000, 1200], "yaw_deg": 30},
+  "assets": {
+    "cell": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [290, 290, 24]},
+    "peg": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [120, 120, 240]}
+  },
+  "modules": {
+    "tile": [{"asset": "cell", "offset_cm": [0, 0, -12]}],
+    "marker": [{"asset": "peg", "offset_cm": [0, 0, 120]}]
+  },
+  "arrays": [
+    {
+      "id": "floor", "module": "tile",
+      "counts": [8, 6], "spacing_cm": [300, 300],
+      "start_cm": [0, 0, 0], "skip": ["3:2", "3:3"]
+    },
+    {
+      "id": "edge", "module": "marker",
+      "counts": [6, 1], "spacing_cm": [300, 0],
+      "start_cm": [2100, 0, 0], "yaw_deg": 90,
+      "skip": ["2:0"],
+      "overrides": {"4:0": {"offset_cm": [-60, 0, 0], "yaw_deg": 15}}
+    }
+  ]
+}

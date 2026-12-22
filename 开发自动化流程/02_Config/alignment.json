@@ -1,0 +1,30 @@
+{
+  "version": "1.2",
+  "name": "AlignLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "catalog": "catalogs/mock.json",
+  "assets": {
+    "wide": {"asset_id": "top_28m", "scale_mode": "stretch", "size_cm": [500, 350, 130]},
+    "mid":  {"asset_id": "offset_7m", "scale_mode": "stretch", "size_cm": [320, 270, 160]},
+    "tip":  {"asset_id": "center_7m", "scale_mode": "stretch", "size_cm": [160, 160, 180]}
+  },
+  "modules": {
+    "left": {
+      "layout": "stack", "axis": "Z", "gap_cm": 10, "align": {"X": "min"},
+      "parts": [{"asset": "wide"}, {"asset": "mid"}, {"asset": "tip"}]
+    },
+    "middle": {
+      "layout": "stack", "axis": "Z", "gap_cm": 10, "align": {"X": "center"},
+      "parts": [{"asset": "wide"}, {"asset": "mid"}, {"asset": "tip"}]
+    },
+    "right": {
+      "layout": "stack", "axis": "Z", "gap_cm": 10, "align": {"X": "max"},
+      "parts": [{"asset": "wide"}, {"asset": "mid"}, {"asset": "tip"}]
+    }
+  },
+  "arrays": [
+    {"id": "a", "module": "left", "counts": [1, 1], "spacing_cm": [0, 0], "start_cm": [-700, 0, 0]},
+    {"id": "b", "module": "middle", "counts": [1, 1], "spacing_cm": [0, 0], "start_cm": [0, 0, 0]},
+    {"id": "c", "module": "right", "counts": [1, 1], "spacing_cm": [0, 0], "start_cm": [700, 0, 0]}
+  ]
+}

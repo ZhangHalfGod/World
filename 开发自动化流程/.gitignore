@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+05_Output/
+*.tmp

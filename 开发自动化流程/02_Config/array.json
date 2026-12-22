@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "TwinArray",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "base": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [180, 180, 45]},
+    "shaft": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [120, 120, 555]},
+    "cap": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [165, 165, 45]}
+  },
+  "modules": {
+    "post": [
+      {"asset": "base", "offset_cm": [0, 0, 22.5]},
+      {"asset": "shaft", "offset_cm": [0, 0, 322.5]},
+      {"asset": "cap", "offset_cm": [0, 0, 622.5]}
+    ]
+  },
+  "arrays": [
+    {
+      "id": "main", "module": "post",
+      "counts": [30, 2], "spacing_cm": [800, 1200],
+      "start_cm": [0, -600, 0], "yaw_deg": 0,
+      "skip": [], "overrides": {}
+    }
+  ]
+}

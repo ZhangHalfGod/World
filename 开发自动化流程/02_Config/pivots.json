@@ -1,0 +1,23 @@
+{
+  "version": "1.1",
+  "name": "PivotLab",
+  "catalog": "catalogs/mock.json",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "Center": {"asset_id": "center_7m", "target_height_cm": 1400, "pivot": "auto_bottom_center", "scale_mode": "uniform"},
+    "Bottom": {"asset_id": "bottom_14m", "target_height_cm": 1400},
+    "Top": {"asset_id": "top_28m", "target_height_cm": 1400},
+    "Offset": {"asset_id": "offset_7m", "target_height_cm": 1400}
+  },
+  "modules": {
+    "row": [
+      {"asset": "Center", "offset_cm": [0, 0, 0]},
+      {"asset": "Bottom", "offset_cm": [1100, 0, 0]},
+      {"asset": "Top", "offset_cm": [2200, 0, 0]},
+      {"asset": "Offset", "offset_cm": [3300, 0, 0], "yaw_deg": 90}
+    ]
+  },
+  "arrays": [
+    {"id": "sample", "module": "row", "counts": [1, 1], "spacing_cm": [0, 0], "start_cm": [0, 0, 0]}
+  ]
+}

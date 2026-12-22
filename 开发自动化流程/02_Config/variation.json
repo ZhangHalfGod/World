@@ -1,0 +1,42 @@
+{
+  "version": "1.3",
+  "name": "VariationLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "base":  {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [200, 200, 60]},
+    "shaft": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [140, 140, 640]},
+    "stub":  {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [140, 140, 285]},
+    "cap":   {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [190, 190, 60]}
+  },
+  "modules": {
+    "foot": {"layout": "stack", "parts": [{"id": "pad", "asset": "base"}]},
+    "whole": {
+      "layout": "stack",
+      "parts": [{"id": "base", "module": "foot"}, {"id": "body", "asset": "shaft"}, {"id": "top", "asset": "cap"}]
+    },
+    "broken": {
+      "layout": "stack",
+      "parts": [{"id": "base", "module": "foot"}, {"id": "body", "asset": "stub"}]
+    }
+  },
+  "arrays": [
+    {
+      "id": "demo", "module": "whole",
+      "counts": [12, 1], "spacing_cm": [390, 0], "start_cm": [0, 0, 0],
+      "variation": {
+        "seed": 12345,
+        "choices": [
+          {"module": "whole", "weight": 6},
+          {"module": "broken", "weight": 3},
+          {"module": "foot", "weight": 1}
+        ],
+        "yaw_deg": [-12, 12], "scale": [0.85, 1.15], "offset_cm": [18, 24, 0]
+      },
+      "skip": ["5:0"],
+      "overrides": {
+        "0:0": {"module": "whole"},
+        "11:0": {"module": "whole", "yaw_deg": 15, "scale": 1.05}
+      }
+    }
+  ]
+}

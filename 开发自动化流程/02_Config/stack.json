@@ -1,0 +1,37 @@
+{
+  "version": "1.2",
+  "name": "StackLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "base":  {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [180, 180, 45]},
+    "shaft": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [120, 120, 555]},
+    "cap":   {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [165, 165, 45]},
+    "beam":  {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [900, 200, 55]},
+    "roof":  {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [1000, 260, 30]}
+  },
+  "modules": {
+    "post": {
+      "layout": "stack", "axis": "Z",
+      "parts": [
+        {"id": "foot", "asset": "base"},
+        {"id": "body", "asset": "shaft"},
+        {"id": "head", "asset": "cap"}
+      ]
+    },
+    "pair": {
+      "layout": "stack", "axis": "X", "gap_cm": 540, "align": {"Z": "min"},
+      "parts": [{"id": "left", "module": "post"}, {"id": "right", "module": "post"}]
+    },
+    "frame": {
+      "layout": "stack", "axis": "Z", "align": "center",
+      "parts": [
+        {"id": "columns", "module": "pair"},
+        {"id": "lintel", "asset": "beam"},
+        {"id": "cover", "asset": "roof"}
+      ]
+    }
+  },
+  "arrays": [
+    {"id": "demo", "module": "frame", "counts": [2, 1], "spacing_cm": [1300, 0], "start_cm": [0, 0, 0]}
+  ]
+}
