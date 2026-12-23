@@ -18,7 +18,7 @@ from scan_assets import collect,export
 
 class FitTests(unittest.TestCase):
     def setUp(self):
-        self.config=ROOT/"02_Config"/"pivots.json"
+        self.config=ROOT/"V1.1"/"pivots.json"
         self.scene=load(self.config)
         self.cat=load(self.config.parent/self.scene["catalog"])
 

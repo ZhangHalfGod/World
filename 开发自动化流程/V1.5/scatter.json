@@ -1,0 +1,37 @@
+{
+  "version": "1.5",
+  "name": "ScatterLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "trunk": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [48, 48, 260]},
+    "crown": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [240, 240, 340]},
+    "shrub": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [150, 130, 100]},
+    "rock": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [176, 126, 115]}
+  },
+  "modules": {
+    "tree": {"layout": "stack", "parts": [{"asset": "trunk"}, {"asset": "crown"}]},
+    "bush": {"layout": "stack", "parts": [{"asset": "shrub"}]},
+    "stone": {"layout": "stack", "parts": [{"asset": "rock"}]}
+  },
+  "arrays": [
+    {
+      "id": "grove", "module": "tree", "start_cm": [-5000, -2500, 0],
+      "scatter": {
+        "size_cm": [10000, 5000], "seed": 12345,
+        "density_per_m2": 0.02, "min_distance_cm": 300
+      },
+      "variation": {
+        "choices": [
+          {"module": "tree", "weight": 6},
+          {"module": "bush", "weight": 3},
+          {"module": "stone", "weight": 1}
+        ],
+        "yaw_deg": [0, 360], "scale": [0.8, 1.2], "offset_cm": [50, 50, 0]
+      },
+      "overrides": {
+        "0:0": {"position_cm": [3200, 2500, 0], "module": "tree"},
+        "99:0": {"position_cm": [6800, 2500, 0], "module": "tree"}
+      }
+    }
+  ]
+}

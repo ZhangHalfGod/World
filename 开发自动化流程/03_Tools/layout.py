@@ -1,16 +1,17 @@
-"""V1–V1.3 layout. Local mesh bounds are relative to the imported mesh pivot."""
+"""V1–V1.5 layout. Local mesh bounds are relative to the imported mesh pivot."""
 from bisect import bisect_right
 import hashlib
 import json
 import math
 import re
 from copy import deepcopy
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 MAX_PARTS = 10000
 MAX_DEPTH = 32
 AXES = "XYZ"
-MODULE_VERSIONS = ("1.2", "1.3")
+MODULE_VERSIONS = ("1.2", "1.3", "1.4", "1.5")
 ID = r"[A-Za-z][A-Za-z0-9_]{0,47}"
 MESH = r"/(?:Game|Engine)/[A-Za-z0-9_/]+(?:\.[A-Za-z0-9_]+)?"
 CATALOG_MESH = r"/[\w-]+(?:/[\w-]+)+(?:\.[\w-]+)?"
@@ -301,7 +302,7 @@ def build(source, catalog=None):
     modern = s.get("version") == "1.1" or (nested and "catalog" in s)
     fields(s, "scene", "version name frame assets modules arrays"+(" catalog" if modern else ""))
     require(modern or nested or (type(s["version"]) is int and s["version"] == 1),
-            '仅支持 1、"1.1"、"1.2" 或 "1.3"')
+            '仅支持 1、"1.1"、"1.2"、"1.3"、"1.4" 或 "1.5"')
     name(s["name"])
     f = s["frame"]
     fields(f, "frame", "origin_cm yaw_deg")
@@ -387,30 +388,287 @@ def variation_rule(array, modules):
     return sample
 
 
+def xy_unit(v, label):
+    length = math.hypot(v[0], v[1])
+    require(length > 1e-9, label+" 不能重复、垂直或原路折返")
+    return v[0]/length, v[1]/length
+
+
+def point_path(points, closed, smooth, label, subdivisions=128):
+    """Build a 3D arc-length table and a distance -> (position, yaw) sampler."""
+    def delta(a, b):
+        return [y-x for x,y in zip(a,b)]
+
+    def mix(a, b, t):
+        return [x+(y-x)*t for x,y in zip(a,b)]
+
+    nodes = list(points)
+    if closed and nodes[0] == nodes[-1]:
+        nodes.pop()
+    require(len(nodes) >= (3 if closed else 2), label+" 控制点不足")
+    if closed:
+        nodes.append(nodes[0])
+    edges = [delta(a,b) for a,b in zip(nodes,nodes[1:])]
+    dirs = [xy_unit(v, label) for v in edges]
+    knots = [math.sqrt(math.hypot(*v)) for v in edges]
+    corners, slopes = [], []
+    for i in range(len(nodes)):
+        prev = i-1 if (i or closed) else 0
+        nxt = i if i < len(edges) else (0 if closed else i-1)
+        corners.append(xy_unit([a+b for a,b in zip(dirs[prev],dirs[nxt])], label))
+        # Centripetal Catmull-Rom derivatives with one-sided endpoint tangents.
+        a, b = knots[prev], knots[nxt]
+        slopes.append([(x*b/a+y*a/b)/(a+b) for x,y in zip(edges[prev],edges[nxt])])
+
+    steps = subdivisions if smooth else 1
+    samples = [nodes[0]]
+    cumulative = [0.0]
+    for i, edge in enumerate(edges):
+        for j in range(1,steps+1):
+            t = j/steps
+            p = nodes[i+1] if j == steps else [
+                x + t*t*(3-2*t)*d + knots[i]*t*(1-t)*((1-t)*a-t*b)
+                for x,d,a,b in zip(nodes[i],edge,slopes[i],slopes[i+1])]
+            cumulative.append(cumulative[-1]+math.dist(samples[-1],p))
+            require(cumulative[-1] > cumulative[-2], label+" 路径采样精度不足")
+            samples.append(p)
+
+    def at(distance):
+        k = max(0,min(len(samples)-2,bisect_right(cumulative,distance)-1))
+        u = (distance-cumulative[k])/(cumulative[k+1]-cumulative[k])
+        point = mix(samples[k],samples[k+1],u)
+        if smooth:
+            i = k//steps
+            t = (k%steps+u)/steps
+            tangent = [6*t*(1-t)*d + knots[i]*((1-t)*(1-3*t)*a+t*(3*t-2)*b)
+                       for d,a,b in zip(edges[i],slopes[i],slopes[i+1])]
+            dx,dy = xy_unit(tangent,label)
+        elif abs(distance-cumulative[k]) < 1e-7:
+            dx,dy = corners[k]
+        elif abs(distance-cumulative[k+1]) < 1e-7:
+            dx,dy = corners[k+1]
+        else:
+            dx,dy = dirs[k]
+        return point, math.degrees(math.atan2(dy,dx))
+
+    # The preview needs fewer vertices than the length lookup table.
+    stride = max(1, steps//24)
+    guide = [p for k,p in enumerate(samples) if k%steps%stride == 0]
+    return cumulative[-1], at, guide
+
+
+def circular_path(spec, label):
+    center = vector(spec.get("center_cm",[0,0,0]),label+".center_cm")
+    radius = num(spec["radius_cm"],label+".radius_cm")
+    start = num(spec.get("start_deg",0),label+".start_deg") % 360
+    sweep = num(spec.get("sweep_deg",360),label+".sweep_deg")
+    require(radius >= .01 and 0 < abs(sweep) <= 360, label+" 半径或圆弧角度无效")
+    require(spec["type"] != "circle" or abs(sweep)==360, label+" 整圆须为 ±360°")
+    length = radius*math.radians(abs(sweep))
+
+    def at(distance):
+        angle = start+sweep*(distance/length)
+        r = math.radians(angle)
+        return [center[0]+radius*math.cos(r),center[1]+radius*math.sin(r),center[2]], (
+            angle + (90 if sweep>0 else -90))
+
+    steps = math.ceil(abs(sweep)/3)
+    return length, at, [at(length*i/steps)[0] for i in range(steps+1)], abs(sweep)==360
+
+
+def path_stations(spec, key, start, heading, remaining):
+    """Sample the centerline once for all lanes. Spacing is measured along that line."""
+    label = key+".path"
+    common = "count spacing_cm trim_cm lanes_cm orient yaw_offset_deg"
+    require(isinstance(spec,dict), label+" 需要对象")
+    kind = spec.get("type")
+    if kind in ("arc","circle"):
+        fields(spec,label,"type radius_cm"+(" sweep_deg" if kind=="arc" else ""),
+               common+" center_cm start_deg"+(" sweep_deg" if kind=="circle" else ""))
+        length, at, guide, closed = circular_path(spec,label)
+    else:
+        require(kind in ("polyline","spline"),label+" type 需要 polyline、spline、arc 或 circle")
+        fields(spec,label,"type points_cm",common+" closed")
+        closed = spec.get("closed",False)
+        require(type(closed) is bool,label+" closed 需要布尔值")
+        points = spec["points_cm"]
+        require(isinstance(points,list) and 2<=len(points)<=512,label+" 需要 2 至 512 个控制点")
+        for p in points:
+            vector(p,label+".points_cm")
+        length, at, guide = point_path(points,closed,kind=="spline",label)
+
+    lanes = spec.get("lanes_cm",[0])
+    require(isinstance(lanes,list) and 0<len(lanes)<=remaining,label+" lanes_cm 数量无效或超出预算")
+    for lane in lanes:
+        num(lane,label+".lanes_cm")
+    require(len(set(lanes))==len(lanes),label+" lanes_cm 重复")
+    if kind in ("arc","circle"):
+        sign = 1 if spec.get("sweep_deg",360)>0 else -1
+        require(all(spec["radius_cm"]-sign*lane >= .01 for lane in lanes),
+                label+" 内侧列偏移不能达到或越过圆心")
+    orient = spec.get("orient","tangent")
+    require(orient in ("tangent","fixed"),label+" orient 须为 tangent 或 fixed")
+    extra = num(spec.get("yaw_offset_deg",0),label+".yaw_offset_deg")
+    left,right = vector(spec.get("trim_cm",[0,0]),label+".trim_cm",2)
+    span = length-left-right
+    require(min(left,right)>=0 and span>=.01 and not (closed and (left or right)),
+            label+" trim_cm 须保留有效长度，闭环不留白")
+    require(("count" in spec) != ("spacing_cm" in spec), label+" 需二选一 count 或 spacing_cm")
+    if "count" in spec:
+        count = spec["count"]
+        require(type(count) is int and 1<=count<=remaining,label+" count 须为正整数且不超出预算")
+        step = span/count if closed else (span/(count-1) if count>1 else 0)
+    else:
+        step = num(spec["spacing_cm"],label+".spacing_cm")
+        require(step>=.01,label+" spacing_cm 须至少 0.01 cm")
+        intervals = math.floor(span/step+1e-10)
+        count = max(1,intervals) if closed else intervals+1
+        if closed:
+            step = span/count
+    require(count*len(lanes)<=remaining,label+" 路径槽位超过预算")
+    stations = []
+    for i in range(count):
+        distance = min(length-right,left+i*step)
+        point,tangent = at(distance)
+        stations.append((transform(start,heading,point),heading+tangent,distance))
+    report = dict(type=kind,closed=closed,length_cm=length,step_cm=step,count=count,
+                  lanes_cm=lanes,guide_cm=[transform(start,heading,p) for p in guide])
+    return stations, lanes, orient, extra, report
+
+
+class ScatterArea:
+    """Bounded rejection sampling in rectangle-local XY, one spatial hash per array."""
+
+    def __init__(self, array, start, heading, remaining):
+        self.key = array["id"]
+        label = self.key+".scatter"
+        spec = array["scatter"]
+        fields(spec,label,"size_cm seed min_distance_cm","count density_per_m2 attempts_per_slot")
+        self.w,self.h = vector(spec["size_cm"],label+".size_cm",2)
+        require(min(self.w,self.h)>=.01,label+" size_cm 宽度和深度须至少为 0.01 cm")
+        self.seed = spec["seed"]
+        require(type(self.seed) is int and 0<=self.seed<2**32,label+" seed 须为 32 位非负整数")
+        self.gap = num(spec["min_distance_cm"],label+".min_distance_cm")
+        require(self.gap>=.01,label+" min_distance_cm 须至少为 0.01 cm")
+        self.limit = spec.get("attempts_per_slot",64)
+        require(type(self.limit) is int and 1<=self.limit<=128,label+" attempts_per_slot 须为 1 至 128 的整数")
+        area = Decimal(str(self.w))*Decimal(str(self.h))/10000
+        require(("count" in spec) != ("density_per_m2" in spec), label+" 需二选一 count 或 density_per_m2")
+        if "count" in spec:
+            count = spec["count"]
+            require(type(count) is int and count>0,label+" count 须为正整数")
+        else:
+            density = num(spec["density_per_m2"],label+".density_per_m2")
+            require(density>0,label+" density_per_m2 须为正数")
+            count = int((area*Decimal(str(density))).to_integral_value(rounding=ROUND_HALF_UP))
+        require(count<=remaining,label+" 目标数量超过剩余预算")
+        self.count = count
+        self.cells = {}
+        self.fixed = {}
+        corners = [transform(start,heading,[x,y,0]) for x,y in (
+            (0,0),(self.w,0),(self.w,self.h),(0,self.h))]
+        self.report = dict(area_m2=float(area), size_cm=[self.w,self.h], corners_cm=corners,
+                           seed=self.seed, min_distance_cm=self.gap, requested=count,
+                           target=count, skipped=0, placed=0, fixed=0, missing=0,
+                           attempts=0, rejected_bounds=0, rejected_distance=0,
+                           attempts_per_slot=self.limit, unplaced=[], reason="")
+
+    def reserve(self, point, slot):
+        """Check final in-area coordinates before rigid transformation and rounding."""
+        x,y,_ = point
+        if not (0<=x<=self.w and 0<=y<=self.h):
+            return "bounds"
+        i,j = math.floor(x/self.gap), math.floor(y/self.gap)
+        for u in range(i-1,i+2):
+            for v in range(j-1,j+2):
+                for qx,qy,other in self.cells.get((u,v),()):
+                    if math.hypot(x-qx,y-qy) < self.gap:
+                        return other
+        self.cells.setdefault((i,j),[]).append((x,y,slot))
+        return None
+
+    def prepare(self, edits, omitted):
+        self.report.update(skipped=len(omitted),target=self.count-len(omitted),fixed=len(edits))
+        for slot,edit in edits.items():
+            label = self.key+"/"+slot
+            fields(edit,label,"position_cm","offset_cm yaw_deg module scale")
+            position = vector(edit["position_cm"],label+".position_cm")
+            offset = vector(edit.get("offset_cm",[0,0,0]),label+".offset_cm")
+            point = [x+y for x,y in zip(position,offset)]
+            conflict = self.reserve(point,slot)
+            require(conflict!="bounds",label+" 固定位置超出区域")
+            require(conflict is None,f"{label} 与固定位置 {conflict} 的间距不足")
+            self.fixed[slot] = (position,point)
+
+    def place(self, slot, offset):
+        if slot in self.fixed:
+            position,point = self.fixed[slot]
+        else:
+            # Each slot owns a deterministic candidate stream. Rejection in one
+            # stream never advances the random numbers used for another slot.
+            prefix = f"{self.seed}/{self.key}/{slot}/scatter/".encode("ascii")
+            report = self.report
+            for attempt in range(self.limit):
+                bits = hashlib.sha256(prefix+bytes([attempt])).digest()
+                x = (int.from_bytes(bits[:8],"big")>>11) / 2**53
+                y = (int.from_bytes(bits[8:16],"big")>>11) / 2**53
+                position = [round(x*self.w,6),round(y*self.h,6),0]
+                point = [a+b for a,b in zip(position,offset)]
+                report["attempts"] += 1
+                conflict = self.reserve(point,slot)
+                if conflict is None:
+                    break
+                report["rejected_bounds" if conflict=="bounds" else "rejected_distance"] += 1
+            else:
+                report["missing"] += 1
+                report["unplaced"].append(slot)
+                report["reason"] = "达到单点尝试上限，请检查区域大小、间距和位置偏移"
+                return None
+        self.report["placed"] += 1
+        return position,point
+
+
 def expand_arrays(s,assets,modules,origin,yaw,catalog):
-    varied = s["version"] == "1.3"
+    varied = s["version"] in ("1.3","1.4","1.5")
+    areas = {}
+    paths = {}
     modern = s["version"] == "1.1" or s["version"] in MODULE_VERSIONS
     placements, seeds = {}, {}
     f=s["frame"]
     require(isinstance(s["arrays"],list) and s["arrays"],"arrays 至少包含一个阵列")
     ids, out, slots, skipped, budget = set(), [], 0, 0, 0
     for a in s["arrays"]:
-        fields(a,"array","id module counts spacing_cm start_cm",
+        on_path = s["version"] in ("1.4","1.5") and isinstance(a,dict) and "path" in a
+        scatter = s["version"]=="1.5" and isinstance(a,dict) and "scatter" in a
+        pattern = "scatter" if scatter else "path" if on_path else "counts spacing_cm"
+        fields(a,"array","id module start_cm "+pattern,
                "yaw_deg skip overrides" + (" variation" if varied else ""))
         key = name(a["id"])
         require(key not in ids, "阵列 id 重复 "+key)
         ids.add(key)
         require(name(a["module"]) in modules, key+" 引用了未知模块")
+        start=vector(a["start_cm"],key+".start_cm")
+        heading=num(a.get("yaw_deg",0),key+".yaw_deg")
+        if scatter:
+            area = ScatterArea(a,start,heading,MAX_PARTS-budget)
+            areas[key] = area.report
+            if isinstance(a.get("variation"),dict):
+                a["variation"].setdefault("seed",area.seed)
         sample = variation_rule(a, modules) if "variation" in a else None
         if sample:
             seeds[key] = a["variation"]["seed"]
-        nx,ny = vector(a["counts"],key+".counts",2)
-        require(all(type(n) is int and n>0 for n in (nx,ny)),key+" 数量须为正整数")
-        require(budget + nx*ny <= MAX_PARTS, f"总零件预算超过 {MAX_PARTS}")
-        dx,dy = vector(a["spacing_cm"],key+".spacing_cm",2)
-        require(dx>=0 and dy>=0 and (nx==1 or dx>0) and (ny==1 or dy>0),key+" 重复轴间距必须大于零")
-        start=vector(a["start_cm"],key+".start_cm")
-        heading=num(a.get("yaw_deg",0),key+".yaw_deg")
+        if scatter:
+            nx,ny = area.count,1
+        elif on_path:
+            stations, lanes, orient, extra, paths[key] = path_stations(
+                a["path"],key,start,heading,MAX_PARTS-budget)
+            nx,ny = len(stations),len(lanes)
+        else:
+            nx,ny = vector(a["counts"],key+".counts",2)
+            require(all(type(n) is int and n>0 for n in (nx,ny)),key+" 数量须为正整数")
+            require(budget + nx*ny <= MAX_PARTS, f"总零件预算超过 {MAX_PARTS}")
+            dx,dy = vector(a["spacing_cm"],key+".spacing_cm",2)
+            require(dx>=0 and dy>=0 and (nx==1 or dx>0) and (ny==1 or dy>0),key+" 重复轴间距必须大于零")
         skip=a.get("skip",[])
         edits=a.get("overrides",{})
         require(isinstance(skip,list) and all(isinstance(k,str) for k in skip)
@@ -420,6 +678,8 @@ def expand_arrays(s,assets,modules,origin,yaw,catalog):
         valid={f"{i}:{j}" for i in range(nx) for j in range(ny)}
         require((omit | edits.keys()) <= valid, key+" 槽位越界，使用从 0 开始的 i:j")
         skipped+=len(omit)
+        if scatter:
+            area.prepare(edits,omit)
         for i in range(nx):
             for j in range(ny):
                 slot=f"{i}:{j}"
@@ -429,7 +689,8 @@ def expand_arrays(s,assets,modules,origin,yaw,catalog):
                     mode = "sampled"
                 else:
                     edit = edits.get(slot, {})
-                    fields(edit,slot_id,"","offset_cm yaw_deg"+(" module scale" if varied else ""))
+                    fields(edit,slot_id,"","offset_cm yaw_deg"+(" module scale" if varied else "")
+                           +(" position_cm" if scatter else ""))
                     module = name(edit.get("module",a["module"]))
                     require(module in modules,slot_id+" 引用了未知模块 "+module)
                     offset = vector(edit.get("offset_cm",[0,0,0]),slot_id+".offset_cm")
@@ -442,14 +703,33 @@ def expand_arrays(s,assets,modules,origin,yaw,catalog):
                 require(budget <= MAX_PARTS, f"总零件预算超过 {MAX_PARTS}")
                 if slot in omit:
                     continue
-                slots+=1
                 ex,ey,ez = offset
-                pivot=transform(start,heading,[i*dx+ex,j*dy+ey,ez])
-                angle=heading+turn
+                if scatter:
+                    result = area.place(slot,offset)
+                    if result is None:
+                        continue
+                    position, point = result
+                    pivot = transform(start,heading,point)
+                    angle = heading+turn
+                    if mode=="default":
+                        mode = "sampled"
+                elif on_path:
+                    centerline, tangent, distance = stations[i]
+                    pivot = transform(centerline,tangent,[ex,lanes[j]+ey,ez])
+                    angle = (tangent if orient=="tangent" else heading)+extra+turn
+                else:
+                    pivot=transform(start,heading,[i*dx+ex,j*dy+ey,ez])
+                    angle=heading+turn
+                slots+=1
                 if varied:
                     placements[slot_id] = dict(module=module, mode=mode, scale=factor,
                                                offset_cm=offset, yaw_deg=turn,
                                                local_cm=pivot, local_yaw=angle%360)
+                    if scatter:
+                        placements[slot_id].update(position_cm=position,area_cm=point)
+                    elif on_path:
+                        placements[slot_id].update(distance_cm=distance, lane_cm=lanes[j],
+                                                   tangent_deg=tangent%360)
                 for index,part in enumerate(parts):
                     asset=assets[part["asset"]]
                     relative = part["offset_cm"]
@@ -477,9 +757,14 @@ def expand_arrays(s,assets,modules,origin,yaw,catalog):
                                     local_cm=local,world_cm=transform(origin,yaw,local),
                                     local_yaw=rot,world_yaw=(yaw+rot)%360,
                                     scale=scale,**details))
-    require(out,"所有位置均被跳过，未生成任何零件")
+    require(out or areas,"所有位置均被跳过，未生成任何零件")
     return dict(version=s["version"],name=s["name"],frame=f,assets=assets,instances=out,
+                **({"areas":areas} if areas else {}),
+                **({"paths": paths} if paths else {}),
                 **(dict(placements=placements,seeds=seeds) if varied else {}),
                 **({"catalog_source":catalog["source"] if catalog else "inline"} if modern else {}),
                 summary=dict(slots=slots,skipped=skipped,parts=len(out),
+                             **(dict(target=sum(r["target"] for r in areas.values()),
+                                     placed=sum(r["placed"] for r in areas.values()),
+                                     missing=sum(r["missing"] for r in areas.values())) if areas else {}),
                              meshes=len({assets[o["asset"]]["mesh"] for o in out})))

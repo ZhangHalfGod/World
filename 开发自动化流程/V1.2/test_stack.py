@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "02_Config"
+CONFIG = ROOT / "V1.2"
 sys.path[:0] = [str(ROOT / "03_Tools"), str(ROOT / "04_UE5")]
 from layout import build, build_file, load, MAX_DEPTH
 from bake_blueprint import read_snapshot
@@ -101,11 +101,11 @@ class StackTests(unittest.TestCase):
                 self.assertEqual(a["local_cm"][2]-22.5, b["local_cm"][2]-277.5)
 
     def test_manual_migration_preserves_transforms(self):
-        for filename in ("array.json", "grid.json", "pivots.json"):
-            scene = load(CONFIG / filename)
-            old = build_file(CONFIG / filename)
+        for filename in ("V1.0/array.json", "V1.0/grid.json", "V1.1/pivots.json"):
+            scene = load(ROOT / filename)
+            old = build_file(ROOT / filename)
             scene["version"] = "1.2"
-            new = build(scene, load(CONFIG / scene["catalog"]) if "catalog" in scene else None)
+            new = build(scene, load((ROOT / filename).parent / scene["catalog"]) if "catalog" in scene else None)
             self.assertEqual(old["summary"], new["summary"])
             for a, b in zip(old["instances"], new["instances"]):
                 for key in a:

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
-DEFAULT = Path(__file__).resolve().parents[1]/"02_Config"/"catalogs"/"ue_scan.json"
+DEFAULT = Path(__file__).resolve().parents[1]/"V1.1"/"catalogs"/"ue_scan.json"
 
 
 def xyz(v):

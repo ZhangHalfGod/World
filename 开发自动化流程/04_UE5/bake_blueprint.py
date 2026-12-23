@@ -7,7 +7,7 @@ import json
 import math
 
 
-def read_snapshot(path, expected_bounds=None):
+def read_snapshot(path, expected_bounds=None, area_reports=None):
     """Rebuild from editable config. No cached layout or arbitrary Python input."""
     tool_dir = Path(__file__).resolve().parents[1] / "03_Tools"
 
@@ -21,6 +21,10 @@ def read_snapshot(path, expected_bounds=None):
     plan = module("layout").build_file(path)
     if plan.get("catalog_source")=="mock":
         raise ValueError("模拟目录仅供离线预览。请先使用 scan_assets.py 导出真实资产。")
+    if not plan["instances"]:
+        raise ValueError("没有可生成的实例，请查看离线散布报告。")
+    if area_reports is not None:
+        area_reports.update(plan.get("areas",{}))
     if expected_bounds is not None:
         for asset in plan["assets"].values():
             if "bounds" in asset:
@@ -42,11 +46,29 @@ def check_bounds(mesh, expected):
             raise ValueError("资产包围盒已变化，请重新扫描后再生成蓝图: "+mesh.get_path_name())
 
 
-def bake(config="array.json", *, create=False):
+def config_path(config):
+    """Accept version-relative paths and older calls using a bare example name."""
+    root = Path(__file__).resolve().parents[1]
+    path = Path(config)
+    if path.parent == Path("."):
+        candidates = [folder / path for folder in root.glob("V[0-9]*.[0-9]*")
+                      if folder.is_dir() and (folder / path).is_file()]
+        if len(candidates) > 1:
+            raise ValueError("配置重名，请指定版本目录，例如 V1.0/array.json")
+        if candidates:
+            return candidates[0]
+    return root / path
+
+
+def bake(config="V1.0/array.json", *, create=False):
     """Default is a read-only preflight. Pass create=True to create a new asset."""
     import unreal as ue
     expected_bounds={}
-    target, groups, frame = read_snapshot(Path(__file__).resolve().parents[1]/"02_Config"/config,expected_bounds)
+    reports = {}
+    target, groups, frame = read_snapshot(config_path(config),expected_bounds,reports)
+    for key, report in reports.items():
+        if report["missing"]:
+            ue.log_warning(f"{key} 已放 {report['placed']}/{report['target']}，缺 {report['missing']}。{report['reason']}")
     lib = ue.EditorAssetLibrary
     bp_lib = ue.BlueprintEditorLibrary
     sub = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)

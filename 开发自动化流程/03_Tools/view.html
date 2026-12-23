@@ -31,6 +31,12 @@ i{width:12px;height:12px;border-radius:3px;display:inline-block}
 #modules{padding:10px 18px;background:#f4faf9;gap:8px}
 #measure{margin-left:auto;font-variant-numeric:tabular-nums;color:#315c5e}
 #seed{color:#315c5e;font-size:13px;overflow-wrap:anywhere}
+#routes{display:flex;align-items:center;flex-wrap:wrap;padding:8px 18px;gap:8px 22px;color:#315c5e;font-size:13px;border-bottom:1px solid #dbe4e1}
+#routes span{font-variant-numeric:tabular-nums}
+#routes button.active{background:#a35024;border-color:#a35024}
+#areas{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid #dbe4e1;font-size:13px}
+#areas .short{color:#99451a;background:#fff1e4;padding:5px 8px;border-radius:4px}
+#areas small{color:#99451a;flex-basis:100%}
 #pin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 18px 14px}
 #snippet{font:13px Consolas,monospace;min-width:140px;flex:1;padding:9px;border:1px solid #c8d7d5;border-radius:6px}
 #info{overflow-wrap:anywhere}
@@ -52,6 +58,8 @@ body.modern canvas{height:clamp(290px,45vh,670px)}
 <nav><button id="minus">−</button><button id="fit">适应窗口</button><button id="plus">＋</button></nav></div>
 <div id="keys" hidden><b>＋ 目标位置</b><em>● 模型原点</em><span>同一缩放比例 · 侧视虚线为局部 Z = 0</span></div>
 <nav id="modules" hidden><b>高亮模块</b><span id="measure"></span></nav>
+<div id="routes" hidden><button class="active" id="guides" aria-pressed="true">中心线与方向</button></div>
+<div id="areas" hidden><button id="radii" aria-pressed="false" title="俯视图显示半径为最小中心距一半的圆">显示间距圆</button></div>
 <canvas id="surface"></canvas>
 <div id="info"></div>
 <div id="pin" hidden><label id="arrayLabel" for="snippet"></label><input id="snippet" readonly><button id="copyPin">复制固定配置</button></div></div>
@@ -61,7 +69,52 @@ body.modern canvas{height:clamp(290px,45vh,670px)}
 <script>
 const data=/*PLAN*/;
 const el=id=>document.getElementById(id),cv=el('surface'),ctx=cv.getContext('2d');
-const varied=data.version==='1.3',nested=varied||data.version==='1.2',modern=nested||data.version==='1.1';
+const routes=Object.entries(data.paths||{});
+const areas=Object.entries(data.areas||{});
+const varied=['1.3','1.4','1.5'].includes(data.version),nested=varied||data.version==='1.2',modern=nested||data.version==='1.1';
+let showRadii=false;
+const areaPoints=new Map();
+if(areas.length){
+ el('areas').hidden=false;
+ for(const [name,r] of areas){
+  areaPoints.set(name,[]);
+  const tag=document.createElement('span');
+  tag.textContent=name+'　'+r.area_m2.toLocaleString('zh-CN',{maximumFractionDigits:6})+' m²　最小间距 '+r.min_distance_cm+' cm　已放 '+r.placed+' / '+r.target;
+  tag.title='随机尝试 '+r.attempts+' 次，越界 '+r.rejected_bounds+' 次，距离不足 '+r.rejected_distance+' 次，位置种子 '+r.seed;
+  if(r.missing){tag.className='short';tag.textContent+='　缺 '+r.missing}
+  el('areas').append(tag);
+ }
+ for(const [id,p] of Object.entries(data.placements))if(p.area_cm)areaPoints.get(id.split('/')[0]).push(p);
+ for(const [name,r] of areas)if(r.missing){
+  const message=document.createElement('small');
+  message.textContent=name+' · '+r.reason+'。越界 '+r.rejected_bounds+' 次，距离不足 '+r.rejected_distance+' 次。';
+  el('areas').append(message);
+ }
+ el('radii').onclick=()=>{
+  showRadii=!showRadii;
+  el('radii').classList.toggle('active',showRadii);
+  el('radii').setAttribute('aria-pressed',String(showRadii));
+  el('radii').textContent=showRadii?'隐藏间距圆':'显示间距圆';
+  if(showRadii&&mode!=='plan')el('plan').click();else paint();
+ };
+}
+let drawGuides=true;
+if(routes.length){
+ el('routes').hidden=false;
+ const labels={polyline:'折线',arc:'圆弧',circle:'整圆',spline:'平滑曲线'};
+ for(const [key,p] of routes){
+  const tag=document.createElement('span');
+  tag.textContent=key+' · '+labels[p.type]+'　'+(p.length_cm/100).toFixed(2)+' m　'+p.count+' 排 × '+p.lanes_cm.length+' 列';
+  tag.title='中心线排距 '+p.step_cm.toFixed(3)+' cm';
+  el('routes').append(tag);
+ }
+ el('guides').onclick=()=>{
+  drawGuides=!drawGuides;
+  el('guides').classList.toggle('active',drawGuides);
+  el('guides').setAttribute('aria-pressed',String(drawGuides));
+  paint();
+ };
+}
 const placement=a=>data.placements[a.slot_id];
 const factor=a=>varied?placement(a).scale:1;
 let byVariant=varied;
@@ -85,7 +138,7 @@ if(varied){
   if(p.mode==='fixed')fixed.push(p);
  }
  el('colorMode').hidden=el('seed').hidden=false;
- el('seed').textContent=Object.entries(data.seeds).map(([k,v])=>k+' 种子 '+v).join('　');
+ el('seed').textContent=Object.entries(data.seeds).map(([k,v])=>k+(areaPoints.has(k)?' 变体种子 ':' 种子 ')+v).join('　');
 }
 const variantColors=Object.fromEntries([...counts.keys()].sort().map((k,i)=>[k,palette[i%palette.length]]));
 function legend(){
@@ -96,8 +149,8 @@ function legend(){
  if(fixed.length)el('legend').append('◆ 手工固定 × '+fixed.length);
 }
 legend();
-let mode=modern?'side':'iso',zoom=1,pan=[0,0],selected=null,paths=[],drag=null,faces=[],bounds;
-if(modern){el('iso').classList.remove('active');el('side').classList.add('active')}
+let mode=routes.length||areas.length?'plan':modern?'side':'iso',zoom=1,pan=[0,0],selected=null,paths=[],drag=null,faces=[],bounds;
+if(modern){el('iso').classList.remove('active');el(mode).classList.add('active')}
 const hint=modern?'点击零件查看位置。切换补偿前后可观察轴心与底面的关系，预览不会修改配置。':'点击零件查看槽位与坐标。柱脚、柱身和柱帽同轴时，可切到侧视图分别查看。';
 el('info').textContent=hint;
 function delta(a){return a.local_cm.map((v,i)=>v-a.target_local_cm[i])}
@@ -136,7 +189,11 @@ function update(){
   el('measure').textContent=mod?(varied?'原始 XYZ　':'单组 XYZ　')+mod.size_cm.map(fmt).join(' × ')+' cm　·　'+mod.parts+' 个零件':byVariant?counts.size+' 种变体　·　'+fixed.length+' 个手工固定':Object.keys(data.module_bounds).length+' 种模块';
   el('pin').hidden=!varied||!a;
   if(!a){
-   el('info').textContent=varied?'点击零件查看槽位、变体来源和实际尺寸。◆ 表示手工固定的位置。':'选择模块查看单组尺寸，点击零件查看层级与高度。侧视虚线为局部 Z = 0。';
+   if(areas.length){
+    el('info').textContent='点击散布物体查看同区最近中心距。俯视图的间距圆直径等于设置的最小中心距，◆ 表示手工固定。';
+    return;
+   }
+   el('info').textContent=routes.length?'橙色虚线标出路径中心线，箭头表示前进方向。点击零件查看沿线距离和横向偏移。':varied?'点击零件查看槽位、变体来源和实际尺寸。◆ 表示手工固定的位置。':'选择模块查看单组尺寸，点击零件查看层级与高度。侧视虚线为局部 Z = 0。';
    return;
   }
   const z=center(a)[2],h=data.assets[a.asset].size_cm[2]*factor(a)/2;
@@ -144,9 +201,15 @@ function update(){
   if(varied){
    const p=placement(a),source={fixed:'手工固定',sampled:'按种子生成',default:'默认'}[p.mode];
    const [array,slot]=a.slot_id.split('/');
+   if(p.area_cm){
+    let nearest=Infinity;
+    for(const q of areaPoints.get(array))if(p!==q)nearest=Math.min(nearest,Math.hypot(q.local_cm[0]-p.local_cm[0],q.local_cm[1]-p.local_cm[1]));
+    el('info').textContent='区域坐标 ['+vec(p.area_cm)+']　'+(isFinite(nearest)?'最近中心距 '+fmt(nearest)+' cm':'同区仅此一点')+'　·　'+el('info').textContent;
+   }
+   if(p.distance_cm!==undefined)el('info').textContent='沿线 '+fmt(p.distance_cm)+' cm　列偏移 '+fmt(p.lane_cm)+' cm　切线 '+fmt(p.tangent_deg)+'°　·　'+el('info').textContent;
    el('arrayLabel').textContent=array+' / overrides';
    const {module,scale,yaw_deg,offset_cm}=p;
-   el('snippet').value=JSON.stringify(slot)+': '+JSON.stringify({module,scale,yaw_deg,offset_cm});
+   el('snippet').value=JSON.stringify(slot)+': '+JSON.stringify({module,scale,yaw_deg,offset_cm,position_cm:p.position_cm});
    el('copyPin').textContent='复制固定配置';
    el('info').textContent+='　·　'+source+'　整组 × '+fmt(p.scale)+'　偏航 '+fmt(p.local_yaw)+'°　零件 XYZ ['+vec(data.assets[a.asset].size_cm.map(x=>x*p.scale))+'] cm';
   }
@@ -175,6 +238,14 @@ function project(x,y,z){
 }
 function geometry(){
  faces=[];let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(const [,r] of areas)for(const point of r.corners_cm){
+  const [u,v]=project(...point);
+  x0=Math.min(x0,u);y0=Math.min(y0,v);x1=Math.max(x1,u);y1=Math.max(y1,v);
+ }
+ for(const [,route] of routes)for(const point of route.guide_cm){
+  const [u,v]=project(...point);
+  x0=Math.min(x0,u);y0=Math.min(y0,v);x1=Math.max(x1,u);y1=Math.max(y1,v);
+ }
  for(const a of data.instances){
   const d=data.assets[a.asset], [w,h,t]=d.size_cm.map(v=>v*factor(a)/2), [x,y,z]=center(a);
   if(modern&&!nested)for(const point of [a.target_local_cm,corrected?a.local_cm:a.target_local_cm]){
@@ -205,6 +276,28 @@ function paint(){
  for(let x=X(0)%(step*k);x<W;x+=step*k){ctx.moveTo(x,0);ctx.lineTo(x,H)}
  for(let y=Y(0)%(step*k);y<H;y+=step*k){ctx.moveTo(0,y);ctx.lineTo(W,y)}
  ctx.stroke();paths=[];
+ for(const [key,r] of areas){
+  ctx.save();
+  ctx.beginPath();
+  for(const pt of r.corners_cm){
+   const [u,v]=project(...pt);ctx.lineTo(X(u),Y(v));
+  }
+  ctx.closePath();ctx.fillStyle=r.missing?'#f6b06518':'#329f8910';ctx.fill();
+  ctx.strokeStyle=r.missing?'#bb6433':'#498d82';ctx.setLineDash([7,4]);ctx.lineWidth=1.5;ctx.stroke();
+  ctx.setLineDash([]);
+  if(mode==='plan'){
+   const [u,v]=project(...r.corners_cm[0]);
+   ctx.fillStyle=r.missing?'#99451a':'#21675b';ctx.font='bold 13px Consolas, monospace';ctx.fillText(key,X(u),Y(v)-9);
+   if(showRadii){
+    ctx.lineWidth=1;ctx.strokeStyle='#30776e99';
+    for(const p of areaPoints.get(key)){
+     const [x,y]=p.local_cm;
+     ctx.beginPath();ctx.arc(X(x),Y(y),r.min_distance_cm*k/2,0,2*Math.PI);ctx.stroke();
+    }
+   }
+  }
+  ctx.restore();
+ }
  for(const f of faces){
   ctx.globalAlpha=focusModule && (byVariant?placement(f.a).module!==focusModule:!f.a.module_chain.includes(focusModule)) ? 0.13 : 1;
   const path=new Path2D();f.pts.forEach(([x,y],i)=>i?path.lineTo(X(x),Y(y)):path.moveTo(X(x),Y(y)));path.closePath();
@@ -214,6 +307,25 @@ function paint(){
   if(ctx.globalAlpha===1)paths.push([path,f.a]);
  }
  ctx.globalAlpha=1;
+ if(drawGuides)for(const [,route] of routes){
+  const pts=route.guide_cm.map(p=>{const [u,v]=project(...p);return [X(u),Y(v)]});
+  ctx.save();ctx.lineJoin='round';ctx.beginPath();
+  for(const [x,y] of pts)ctx.lineTo(x,y);
+  ctx.strokeStyle='#ffffffaa';ctx.lineWidth=3.5;ctx.stroke();
+  ctx.strokeStyle='#ce632b';ctx.lineWidth=1.8;ctx.setLineDash([6,4]);ctx.stroke();
+  ctx.setLineDash([]);ctx.fillStyle='#c4551c';
+  let next=35;
+  for(let i=1;i<pts.length;i++){
+   const [x,y]=pts[i-1],dx=pts[i][0]-x,dy=pts[i][1]-y,len=Math.hypot(dx,dy);
+   for(;next<len;next+=150){
+    ctx.save();ctx.translate(x+next*dx/len,y+next*dy/len);ctx.rotate(Math.atan2(dy,dx));
+    ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();
+    ctx.strokeStyle='white';ctx.lineWidth=1;ctx.stroke();ctx.fill();ctx.restore();
+   }
+   next-=len;
+  }
+  ctx.restore();
+ }
  if(modern){
   if(mode==='side'){
    ctx.strokeStyle='#597772';ctx.lineWidth=1;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(0,Y(0));ctx.lineTo(W,Y(0));ctx.stroke();ctx.setLineDash([]);
@@ -239,6 +351,7 @@ for(const id of ['before','after']) el(id).onclick=()=>{
  corrected=id==='after';el('before').classList.toggle('active',!corrected);el('after').classList.toggle('active',corrected);
  geometry();update();reset()};
 for(const id of ['plan','side','iso']) el(id).onclick=()=>{
+ if(id!=='plan'&&showRadii)el('radii').click();
  el(mode).classList.remove('active');mode=id;el(id).classList.add('active');geometry();reset()};
 function magnify(f,x=0,y=0){
  const next=Math.max(.4,Math.min(70,zoom*f)),q=next/zoom;

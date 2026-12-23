@@ -14,7 +14,7 @@ from bake_blueprint import read_snapshot
 
 class Tests(unittest.TestCase):
     def setUp(self):
-        self.path=ROOT/"02_Config"/"array.json"
+        self.path=ROOT/"V1.0"/"array.json"
         self.s=load(self.path)
         self.a=self.s["arrays"][0]
 
@@ -40,7 +40,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(part["world_yaw"],200)
 
     def test_grid(self):
-        grid=build(load(ROOT/"02_Config"/"grid.json"))
+        grid=build(load(ROOT/"V1.0"/"grid.json"))
         self.assertEqual(grid["summary"],dict(slots=51,skipped=3,parts=51,meshes=2))
         by_id={p["id"]:p for p in grid["instances"]}
         self.assertNotIn("floor/3:2/0",by_id)

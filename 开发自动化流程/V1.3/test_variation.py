@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "02_Config"
+CONFIG = ROOT / "V1.3"
 sys.path[:0] = [str(ROOT / "03_Tools"), str(ROOT / "04_UE5")]
 from layout import load, build, build_file
 from bake_blueprint import read_snapshot
@@ -87,10 +87,10 @@ class VariationTests(unittest.TestCase):
             self.assertAlmostEqual(end, height, delta=.000002)
 
     def test_catalog_pivot_and_group_scale_follow_rotation(self):
-        scene = load(CONFIG / "pivots.json")
+        scene = load(ROOT / "V1.1/pivots.json")
         scene["version"] = "1.3"
         scene["arrays"][0].update(variation={"seed": 0, "scale": [2, 2]}, yaw_deg=90)
-        plan = build(scene, load(CONFIG / scene["catalog"]))
+        plan = build(scene, load(ROOT / "V1.1" / scene["catalog"]))
         last = plan["instances"][-1]
         self.assertEqual(last["center_local_cm"], [0, 6600, 1400])
         self.assertEqual(last["local_cm"], [240, 6480, 400])
@@ -126,10 +126,10 @@ class VariationTests(unittest.TestCase):
 
     def test_v12_migration_without_variation(self):
         for file in ("stack.json", "alignment.json"):
-            old = build_file(CONFIG / file)
-            scene = load(CONFIG / file)
+            old = build_file(ROOT / "V1.2" / file)
+            scene = load(ROOT / "V1.2" / file)
             scene["version"] = "1.3"
-            new = build(scene, load(CONFIG / scene["catalog"]) if "catalog" in scene else None)
+            new = build(scene, load(ROOT / "V1.2" / scene["catalog"]) if "catalog" in scene else None)
             self.assertEqual(old["summary"], new["summary"])
             self.assertEqual(old["module_bounds"], new["module_bounds"])
             for part in new["instances"]:

@@ -1,0 +1,31 @@
+{
+  "version": "1.4",
+  "name": "PathLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "stone": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [320, 145, 90]}
+  },
+  "modules": {
+    "marker": {"layout": "stack", "parts": [{"asset": "stone"}]}
+  },
+  "arrays": [
+    {
+      "id": "corner", "module": "marker", "start_cm": [0, 0, 0],
+      "path": {
+        "type": "polyline", "points_cm": [[0, 0, 0], [1000, 0, 0], [1000, 1000, 0]],
+        "spacing_cm": 500
+      }
+    },
+    {
+      "id": "bend", "module": "marker", "start_cm": [0, 2100, 0],
+      "path": {
+        "type": "arc", "radius_cm": 1000, "start_deg": 0, "sweep_deg": -90,
+        "count": 4
+      }
+    },
+    {
+      "id": "ring", "module": "marker", "start_cm": [3050, 1050, 0],
+      "path": {"type": "circle", "radius_cm": 1000, "count": 12}
+    }
+  ]
+}

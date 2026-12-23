@@ -1,0 +1,29 @@
+{
+  "version": "1.5",
+  "name": "ScatterLimit",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "peg": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [10, 10, 15]}
+  },
+  "modules": {
+    "marker": {"layout": "stack", "parts": [{"asset": "peg"}]}
+  },
+  "arrays": [
+    {
+      "id": "roomy", "module": "marker", "start_cm": [0, 0, 0],
+      "scatter": {
+        "size_cm": [100, 100], "count": 10, "min_distance_cm": 20,
+        "seed": 12345, "attempts_per_slot": 32
+      },
+      "overrides": {"9:0": {"position_cm": [50, 50, 0]}}
+    },
+    {
+      "id": "tight", "module": "marker", "start_cm": [155, 0, 0],
+      "scatter": {
+        "size_cm": [100, 100], "count": 10, "min_distance_cm": 300,
+        "seed": 12345, "attempts_per_slot": 32
+      },
+      "overrides": {"9:0": {"position_cm": [50, 50, 0]}}
+    }
+  ]
+}

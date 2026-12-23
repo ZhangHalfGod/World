@@ -1,0 +1,35 @@
+{
+  "version": "1.4",
+  "name": "SplineLab",
+  "frame": {"origin_cm": [0, 0, 0], "yaw_deg": 0},
+  "assets": {
+    "base": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [220, 155, 50]},
+    "shaft": {"mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "size_cm": [112, 112, 340]},
+    "cap": {"mesh": "/Engine/BasicShapes/Cube.Cube", "size_cm": [195, 140, 40]}
+  },
+  "modules": {
+    "foot": {"layout": "stack", "parts": [{"id": "plinth", "asset": "base"}]},
+    "post": {"layout": "stack", "parts": [
+      {"id": "base", "module": "foot"}, {"id": "body", "asset": "shaft"}, {"id": "top", "asset": "cap"}
+    ]}
+  },
+  "arrays": [
+    {
+      "id": "trail", "module": "post", "start_cm": [0, 0, 0],
+      "path": {
+        "type": "spline", "points_cm": [
+          [0, 0, 0], [900, -550, 50], [2100, -420, 120],
+          [3900, 750, 480], [5200, 700, 540], [6200, 0, 600]
+        ],
+        "trim_cm": [180, 180], "count": 16, "lanes_cm": [-380, 380],
+        "orient": "tangent"
+      },
+      "variation": {
+        "seed": 12345, "scale": [0.88, 1.1],
+        "choices": [{"module": "post", "weight": 8}, {"module": "foot", "weight": 2}]
+      },
+      "skip": ["7:0"],
+      "overrides": {"0:0": {"module": "post"}, "0:1": {"module": "post"}}
+    }
+  ]
+}
